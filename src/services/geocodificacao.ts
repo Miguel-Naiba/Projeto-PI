@@ -32,7 +32,11 @@ function normalizarEndereco(consulta: string): string {
 }
 
 function mapearResultado(dados: Array<{ display_name: string; lat: string; lon: string }>): ResultadoGeocodificacao[] {
-  return dados.map((d) => ({ rotulo: d.display_name, lat: parseFloat(d.lat), lon: parseFloat(d.lon) }));
+  if (!Array.isArray(dados)) return [];
+  return dados.filter((d) => d && typeof d.display_name === 'string' && d.display_name.trim() &&
+    typeof d.lat === 'string' && d.lat.trim() && typeof d.lon === 'string' && d.lon.trim())
+    .map((d) => ({ rotulo: d.display_name, lat: Number(d.lat), lon: Number(d.lon) }))
+    .filter((d) => Math.abs(d.lat) <= 90 && Math.abs(d.lon) <= 180);
 }
 
 async function buscarNominatim(params: URLSearchParams): Promise<ResultadoGeocodificacao[]> {

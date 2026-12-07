@@ -1,3 +1,4 @@
+begin;
 
 create table if not exists public.paradas_piso_tatil (
   stop_id text primary key,
@@ -125,3 +126,102 @@ alter table public.reportes add constraint reportes_tipo_check
 -- reportes antigos (manter como estão, ou criar uma 4ª categoria de novo)
 -- é uma decisão de produto, não algo para inventar sozinho:
 -- update public.reportes set tipo = 'botoeira' where tipo = 'botoeira_quebrada';
+
+drop policy if exists "leitura publica" on public.reportes;
+revoke all privileges on public.paradas_piso_tatil, public.botoeiras_sonoras, public.obras_smoi
+  from public, anon, authenticated;
+grant select on public.paradas_piso_tatil, public.botoeiras_sonoras, public.obras_smoi
+  to anon, authenticated;
+
+drop policy if exists "ler meus reportes" on public.reportes;
+create policy "ler meus reportes" on public.reportes for select to authenticated
+  using (auth.uid() = usuario_id);
+
+revoke all privileges on public.reportes from public, anon, authenticated;
+grant select, delete on public.reportes to authenticated;
+grant insert (tipo, problema, lat, lon, descricao, ponto_id, ponto_nome, ponto_fonte,
+  rota_ativa, distancia_da_rota_m, usuario_id, usuario_nome)
+  on public.reportes to authenticated;
+
+alter table public.reportes drop constraint if exists reportes_entrada_valida;
+alter table public.reportes add constraint reportes_entrada_valida check (
+  lat between -90 and 90 and lon between -180 and 180
+  and char_length(descricao) <= 300 and char_length(usuario_nome) <= 512
+  and char_length(problema) <= 512 and char_length(ponto_id) <= 512
+  and char_length(ponto_nome) <= 2048 and char_length(ponto_fonte) <= 512
+  and distancia_da_rota_m between 0 and 40075000
+) not valid;
+
+create or replace function public.alertas_comunitarios()
+returns table (id uuid, tipo text, problema text, lat double precision, lon double precision,
+  descricao text, ponto_id text, ponto_nome text, ponto_fonte text, usuario_nome text,
+  criado_em timestamptz, status text)
+language sql stable security definer set search_path = ''
+as $$
+  select r.id, r.tipo, r.problema, r.lat, r.lon, r.descricao, r.ponto_id, r.ponto_nome,
+    r.ponto_fonte, case when r.usuario_nome like '%@%' then 'Alguém' else r.usuario_nome end,
+    r.criado_em, r.status
+  from public.reportes as r
+  where r.criado_em >= now() - interval '72 hours' and r.status <> 'rejeitado'
+  order by r.criado_em desc, r.id limit 300
+$$;
+revoke all on function public.alertas_comunitarios() from public;
+grant execute on function public.alertas_comunitarios() to anon, authenticated;
+
+create or replace function public.sincronizar_camadas(carga jsonb)
+returns void language plpgsql security invoker set search_path = ''
+as $$
+begin
+  if jsonb_array_length(carga -> 'paradas_piso_tatil') is null or jsonb_array_length(carga -> 'paradas_piso_tatil') = 0 then
+    raise exception 'Camada obrigatória ausente ou vazia: paradas_piso_tatil';
+  end if;
+  insert into public.paradas_piso_tatil (stop_id, stop_name, lat, lon, bairro, endereco_origem, piso, fonte, match_distancia_m)
+    select stop_id, stop_name, lat, lon, bairro, endereco_origem, piso, fonte, match_distancia_m
+    from jsonb_populate_recordset(null::public.paradas_piso_tatil, carga -> 'paradas_piso_tatil')
+    on conflict (stop_id) do update set
+      stop_name = excluded.stop_name,
+      lat = excluded.lat,
+      lon = excluded.lon,
+      bairro = excluded.bairro,
+      endereco_origem = excluded.endereco_origem,
+      piso = excluded.piso,
+      fonte = excluded.fonte,
+      match_distancia_m = excluded.match_distancia_m,
+      atualizado_em = now();
+  if jsonb_array_length(carga -> 'botoeiras_sonoras') is null or jsonb_array_length(carga -> 'botoeiras_sonoras') = 0 then
+    raise exception 'Camada obrigatória ausente ou vazia: botoeiras_sonoras';
+  end if;
+  insert into public.botoeiras_sonoras (id, local, lat, lon, data_implantacao, n_botoeiras, n_travessias, fonte, precisao)
+    select id, local, lat, lon, data_implantacao, n_botoeiras, n_travessias, fonte, precisao
+    from jsonb_populate_recordset(null::public.botoeiras_sonoras, carga -> 'botoeiras_sonoras')
+    on conflict (id) do update set
+      local = excluded.local,
+      lat = excluded.lat,
+      lon = excluded.lon,
+      data_implantacao = excluded.data_implantacao,
+      n_botoeiras = excluded.n_botoeiras,
+      n_travessias = excluded.n_travessias,
+      fonte = excluded.fonte,
+      precisao = excluded.precisao,
+      atualizado_em = now();
+  if jsonb_array_length(carga -> 'obras_smoi') is null or jsonb_array_length(carga -> 'obras_smoi') = 0 then
+    raise exception 'Camada obrigatória ausente ou vazia: obras_smoi';
+  end if;
+  insert into public.obras_smoi (id, nome, endereco, bairro, lat, lon, precisao, fonte)
+    select id, nome, endereco, bairro, lat, lon, precisao, fonte
+    from jsonb_populate_recordset(null::public.obras_smoi, carga -> 'obras_smoi')
+    on conflict (id) do update set
+      nome = excluded.nome,
+      endereco = excluded.endereco,
+      bairro = excluded.bairro,
+      lat = excluded.lat,
+      lon = excluded.lon,
+      precisao = excluded.precisao,
+      fonte = excluded.fonte,
+      atualizado_em = now();
+end;
+$$;
+revoke all on function public.sincronizar_camadas(jsonb) from public, anon, authenticated;
+grant execute on function public.sincronizar_camadas(jsonb) to service_role;
+
+commit;

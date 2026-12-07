@@ -30,7 +30,7 @@ function limpar(valor: string | undefined): string | undefined {
   return t ? t : undefined;
 }
 
-function pareceChaveSecreta(chave: string): boolean {
+export function pareceChaveSecreta(chave: string): boolean {
   if (chave.startsWith('sb_secret_')) return true;
   const partes = chave.split('.');
   if (partes.length !== 3) return false;

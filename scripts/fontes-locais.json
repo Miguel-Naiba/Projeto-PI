@@ -1,0 +1,17 @@
+{
+  "total_tatil": 713,
+  "botoeiras-eptc": {
+    "sha256": "52a4e331714ecb43d05105d2f4ead3599fe616845847f21453da74551b7505d2",
+    "total": 77
+  },
+  "obras-smoi": {
+    "sha256": "d9177348bd4d924a7f7164f4776a4bd25ab76013c25a809c5e1ae0053781b6e8",
+    "total": 25
+  },
+  "gtfs": {
+    "origem": "https://dadosabertos.poa.br/dataset/1fe9c2c1-9fbe-48ea-841b-61e30597ecd6/resource/b3bce61f-78ee-49eb-be57-6236d82bd5e0/download/arquivo-gtfs.zip",
+    "consultado_em": "2026-12-07T22:17:20.608Z",
+    "ultima_modificacao_http": "Thu, 25 Sep 2025 15:02:11 GMT",
+    "total": 5909
+  }
+}

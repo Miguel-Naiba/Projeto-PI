@@ -80,13 +80,15 @@ function formatarTempoRelativo(isoDatetime: string): string {
 }
 
 const ROTULO_TIPO_REPORTE: Record<string, { cor: string; emoji: string; titulo: string }> = {
+  rua_obstruida: { cor: '#ff5470', emoji: '⚠️', titulo: 'Rua obstruída' },
+  botoeira_quebrada: { cor: '#ff5470', emoji: '🔇', titulo: 'Botoeira sonora — problema reportado' },
   obra: { cor: '#f5a623', emoji: SVG_OBRAS, titulo: 'Obra reportada' },
   botoeira: { cor: '#ff5470', emoji: '🔇', titulo: 'Botoeira sonora — problema reportado' },
   parada_tatil: { cor: '#ff5470', emoji: '⚠️', titulo: 'Parada com piso tátil — problema reportado' },
 };
 
-function escaparAtributo(texto: string): string {
-  return texto.replace(/"/g, '&quot;');
+function escaparHtml(texto: string | number): string {
+  return String(texto).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
 // Botão embutido no HTML do popup (Leaflet popups são strings, não React) —
@@ -102,8 +104,8 @@ function botaoReportarEstePonto(
   lon: number
 ): string {
   return `<button class="popup-botao-reportar" data-reportar-ponto
-    data-tipo="${tipo}" data-ponto-id="${escaparAtributo(id)}" data-ponto-nome="${escaparAtributo(nome)}"
-    data-ponto-fonte="${escaparAtributo(fonte)}" data-lat="${lat}" data-lon="${lon}">⚠️ Reportar este ponto</button>`;
+    data-tipo="${tipo}" data-ponto-id="${escaparHtml(id)}" data-ponto-nome="${escaparHtml(nome)}"
+    data-ponto-fonte="${escaparHtml(fonte)}" data-lat="${escaparHtml(lat)}" data-lon="${escaparHtml(lon)}">⚠️ Reportar este ponto</button>`;
 }
 
 interface PropsVisualizadorMapa {
@@ -255,8 +257,8 @@ export function VisualizadorMapa({
         const textoFonte = parada.fontePisoTatil === 'eptc' ? 'confirmado pela EPTC (planilha oficial)' : 'indicado no OpenStreetMap';
         L.marker([parada.latParada, parada.lonParada], { icon: iconeCirculo('#2fd992', 16, '🟢') })
           .bindPopup(
-            `<strong>${parada.nomeParada}</strong><br/>
-            <small>Parada com piso tátil #${parada.idParada} · ${textoFonte}</small>` +
+            `<strong>${escaparHtml(parada.nomeParada)}</strong><br/>
+            <small>Parada com piso tátil #${escaparHtml(parada.idParada)} · ${textoFonte}</small>` +
               botaoReportarEstePonto('parada_tatil', parada.idParada, parada.nomeParada, parada.fontePisoTatil ?? 'osm', parada.latParada, parada.lonParada)
           )
           .addTo(g);
@@ -278,7 +280,7 @@ export function VisualizadorMapa({
         const fonteTxt = sinal.fonte === 'eptc' ? 'confirmado pela EPTC (planilha oficial)' : 'indicado no OpenStreetMap';
         L.marker([sinal.lat, sinal.lon], { icon: iconeCirculo('#4cc9f0', 16, '🔊') })
           .bindPopup(
-            `<strong>Botoeira sonora</strong>${sinal.nome ? `<br/>${sinal.nome}` : ''}<br/><small>${fonteTxt}</small>` +
+            `<strong>Botoeira sonora</strong>${sinal.nome ? `<br/>${escaparHtml(sinal.nome)}` : ''}<br/><small>${fonteTxt}</small>` +
               botaoReportarEstePonto('botoeira', sinal.id, sinal.nome ?? 'Botoeira sonora', sinal.fonte ?? 'osm', sinal.lat, sinal.lon)
           )
           .addTo(g);
@@ -298,10 +300,10 @@ export function VisualizadorMapa({
       g.clearLayers();
       obras.forEach((obra) => {
         const textoFonte = obra.fonte === 'smoi' ? 'obra oficial — SMOI (Secretaria Municipal de Obras)' : 'indicado no OpenStreetMap';
-        const linhaEndereco = obra.endereco ? `<br/>${obra.endereco}` : '';
+        const linhaEndereco = obra.endereco ? `<br/>${escaparHtml(obra.endereco)}` : '';
         L.marker([obra.lat, obra.lon], { icon: iconeQuadrado('transparent', SVG_OBRAS, 28) })
           .bindPopup(
-            `<strong>Obra em execução</strong><br/>${obra.nome ?? obra.tipo}${linhaEndereco}<br/><small>${textoFonte}</small>` +
+            `<strong>Obra em execução</strong><br/>${escaparHtml(obra.nome ?? obra.tipo)}${linhaEndereco}<br/><small>${textoFonte}</small>` +
               botaoReportarEstePonto('obra', obra.id, obra.nome ?? obra.tipo, obra.fonte ?? 'osm', obra.lat, obra.lon)
           )
           .addTo(g);
@@ -319,10 +321,10 @@ export function VisualizadorMapa({
       reportes.forEach((rep) => {
         const info = ROTULO_TIPO_REPORTE[rep.tipo];
         const tempoAtras = formatarTempoRelativo(rep.criadoEm);
-        const descricao = rep.descricao ? `<br/>${rep.descricao}` : '';
+        const descricao = rep.descricao ? `<br/>${escaparHtml(rep.descricao)}` : '';
         L.marker([rep.lat, rep.lon], { icon: iconeCirculo(info.cor, 24, info.emoji) })
           .bindPopup(
-            `<strong>${info.titulo}</strong>${descricao}<br/><small>reportado por ${rep.usuarioNome} · ${tempoAtras}</small>`
+            `<strong>${info.titulo}</strong>${descricao}<br/><small>reportado por ${escaparHtml(rep.usuarioNome)} · ${tempoAtras}</small>`
           )
           .addTo(g);
       });
@@ -342,7 +344,7 @@ export function VisualizadorMapa({
       const mapaCores = { leve: '#facc15', grave: '#f5a623', fatal: '#ff5470' };
       acidentes.forEach((a) => {
         L.marker([a.lat, a.lon], { icon: iconeCirculo(mapaCores[a.gravidade], 12) })
-          .bindPopup(`<strong>Acidente ${a.gravidade}</strong><br/>${a.data}<br/>${a.descricao ?? ''}`)
+          .bindPopup(`<strong>Acidente ${escaparHtml(a.gravidade)}</strong><br/>${escaparHtml(a.data)}<br/>${escaparHtml(a.descricao ?? '')}`)
           .addTo(g);
       });
     });
@@ -360,7 +362,7 @@ export function VisualizadorMapa({
       g.clearLayers();
       onibusAoVivo.forEach((b) => {
         L.marker([b.lat, b.lon], { icon: iconeQuadrado('#4cc9f0', '🚌') })
-          .bindPopup(`<strong>Linha ${b.linha}</strong><br/>Veículo: ${b.idVeiculo}`)
+          .bindPopup(`<strong>Linha ${escaparHtml(b.linha)}</strong><br/>Veículo: ${escaparHtml(b.idVeiculo)}`)
           .addTo(g);
       });
     });

@@ -23,7 +23,7 @@ interface LinhaReporte {
   ponto_fonte: string | null;
   rota_ativa: boolean | null;
   distancia_da_rota_m: number | null;
-  usuario_id: string;
+  usuario_id?: string;
   usuario_nome: string;
   criado_em: string;
   status: StatusReporte;
@@ -53,8 +53,7 @@ export async function buscarReportesRecentes(): Promise<Reporte[]> {
   if (!supabase) return [];
   const desde = new Date(Date.now() - JANELA_RELEVANCIA_HORAS * 60 * 60 * 1000).toISOString();
   const { data, error } = await supabase
-    .from('reportes')
-    .select(COLUNAS)
+    .rpc('alertas_comunitarios')
     .gte('criado_em', desde)
     .order('criado_em', { ascending: false })
     .limit(300);
@@ -107,7 +106,7 @@ export async function criarReporte(dados: DadosNovoReporte): Promise<Reporte> {
     // lugar pra quem for investigar — sem isso, um erro de schema (ex.:
     // CHECK constraint desalinhada com as categorias atuais) e uma falha
     // de rede ficam indistinguíveis.
-    if (error) console.warn('Falha ao criar reporte no Supabase:', error.message);
+    if (error) console.warn('Falha ao criar reporte no Supabase:', error.code);
     throw new Error('Não foi possível enviar o reporte agora. Tente novamente.');
   }
   return mapearLinha(data);

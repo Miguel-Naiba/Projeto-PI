@@ -12,6 +12,7 @@
     "lint": "eslint .",
     "test": "vitest run",
     "preview": "vite preview",
+    "dados:atualizar": "node scripts/atualizar-dados.mjs",
     "gtfs:refresh": "node scripts/download-gtfs.mjs",
     "botoeiras:geocode": "node scripts/geocode-botoeiras.mjs",
     "obras:geocode": "node scripts/geocode-obras.mjs",
@@ -20,6 +21,7 @@
   "dependencies": {
     "@supabase/supabase-js": "^2.48.1",
     "@types/leaflet": "^1.9.21",
+    "csv-parse": "^7.0.3",
     "leaflet": "^1.9.4",
     "leaflet.markercluster": "^1.5.3",
     "react": "^19.2.6",

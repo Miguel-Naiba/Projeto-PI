@@ -191,7 +191,7 @@ export default function Aplicativo() {
   const lidarComEnviarReporte = useCallback(
     async (dados: DadosEnvioReporte) => {
       if (!usuario) return { sucesso: false, mensagem: 'Não foi possível identificar sua conta.' };
-      const nome = (usuario.user_metadata?.nome as string | undefined) || usuario.email || 'Alguém';
+      const nome = (usuario.user_metadata?.nome as string | undefined) || 'Alguém';
       const resultado = await enviarReporte(dados, { id: usuario.id, nome });
       if (resultado.sucesso) anunciar(resultado.mensagem, 'info');
       return resultado;

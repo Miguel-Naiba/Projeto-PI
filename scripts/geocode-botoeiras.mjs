@@ -108,8 +108,7 @@ async function main() {
         console.log(`⚠️  [${linha.ordem}/78] sem resultado em nenhuma tentativa: ${linha.local}`);
       }
     } catch (err) {
-      pendentes.push({ ...linha, motivo: String(err) });
-      console.log(`❌ [${linha.ordem}/78] erro: ${linha.local} — ${err}`);
+      throw new Error('Falha de consulta na linha ' + linha.ordem, { cause: err });
     }
 
     await dormir(ATRASO_ENTRE_CHAMADAS_MS);

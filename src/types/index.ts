@@ -23,7 +23,7 @@ export interface Reporte {
   /** true quando o reporte foi feito com uma rota ativa — nunca inferido, só quando dá pra calcular de verdade. */
   rotaAtiva?: boolean;
   distanciaDaRotaM?: number;
-  usuarioId: string;
+  usuarioId?: string;
   usuarioNome: string;
   criadoEm: string;
   status: StatusReporte;

@@ -1,15 +1,5 @@
+import { parse } from 'csv-parse/browser/esm/sync';
 import type { ParadaOnibus } from '../types';
-
-function analisarCsv(texto: string): Record<string, string>[] {
-  const linhas = texto.trim().split(/\r?\n/);
-  if (linhas.length < 2) return [];
-
-  const cabecalhos = linhas[0].split(',').map((h) => h.trim().replace(/^"|"$/g, ''));
-  return linhas.slice(1).map((linha) => {
-    const valores = linha.split(',').map((v) => v.trim().replace(/^"|"$/g, ''));
-    return Object.fromEntries(cabecalhos.map((h, i) => [h, valores[i] ?? '']));
-  });
-}
 
 function linhaParaParada(linha: Record<string, string>): ParadaOnibus {
   return {
@@ -33,6 +23,6 @@ export async function carregarParadasGtfs(): Promise<ParadaOnibus[]> {
   if (!res.ok) throw new Error(`HTTP ${res.status} ao buscar stops.txt`);
 
   const texto = await res.text();
-  paradasEmCache = analisarCsv(texto).map(linhaParaParada).filter(paradaValida);
+  paradasEmCache = (parse(texto, { columns: true, bom: true, skip_empty_lines: true }) as Record<string, string>[]).map(linhaParaParada).filter(paradaValida);
   return paradasEmCache;
 }
